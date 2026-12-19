@@ -63,9 +63,13 @@ pub fn visible(h: HWND) -> bool {
   unsafe { IsWindowVisible(h).as_bool() }
 }
 
-/// keep the overlay above other always-on-top windows (the taskbar sometimes jumps over it)
+/// Reassert topmost only when lost. Reordering an already topmost, screen-sized
+/// overlay on a timer can refresh a pointer hidden by the app receiving text.
 pub fn keep_on_top(h: HWND) {
   unsafe {
+    if !visible(h) || GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST.0 as isize != 0 {
+      return;
+    }
     let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
   }
 }
@@ -370,5 +374,52 @@ pub fn autostart_set(on: bool) -> bool {
     };
     let _ = RegCloseKey(k);
     ok
+  }
+}
+
+#[cfg(test)]
+mod overlay_tests {
+  use super::*;
+  use std::cell::Cell;
+
+  // Count actual window-manager requests on a private off-screen window.
+  thread_local! { static MOVES: Cell<u32> = const { Cell::new(0) }; }
+
+  unsafe extern "system" fn count_pos(h: HWND, m: u32, wp: WPARAM, lp: LPARAM, _: usize, _: usize) -> LRESULT {
+    if m == WM_WINDOWPOSCHANGING {
+      MOVES.with(|n| n.set(n.get() + 1));
+    }
+    DefSubclassProc(h, m, wp, lp)
+  }
+
+  #[test]
+  fn overlay_only_restores_lost_topmost() {
+    unsafe {
+      let h = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("STATIC"), w!(""), WS_POPUP,
+        -20000, -20000, 4, 4, None, None, None, None).unwrap();
+      assert!(SetWindowSubclass(h, Some(count_pos), 1, 0).as_bool());
+      MOVES.with(|n| n.set(0));
+      keep_on_top(h);
+      assert_eq!(MOVES.with(Cell::get), 0);
+      let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
+      let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+      SetWindowPos(h, Some(HWND_NOTOPMOST), 0, 0, 0, 0, flags).unwrap();
+      assert_eq!(GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST.0 as isize, 0);
+      keep_on_top(h);
+      assert_ne!(GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST.0 as isize, 0);
+      MOVES.with(|n| n.set(0));
+      for _ in 0..10 { keep_on_top(h); }
+      let idle = MOVES.with(Cell::get);
+      MOVES.with(|n| n.set(0));
+      // Control: the previous timer unconditionally requested HWND_TOPMOST.
+      for _ in 0..10 {
+        SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, flags | SWP_ASYNCWINDOWPOS).unwrap();
+      }
+      let old = MOVES.with(Cell::get);
+      DestroyWindow(h).unwrap();
+      println!("WM_WINDOWPOSCHANGING: before={old}, after={idle}");
+      assert_eq!(idle, 0);
+      assert!(old > 0);
+    }
   }
 }
