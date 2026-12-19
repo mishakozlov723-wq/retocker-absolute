@@ -388,7 +388,7 @@ function buildTiny() {
   page('tiny'); head('TinyASR', 'распознавание речи от Telegram');
   const r = h('div', 'row col fast'), top = h('label', 'rt');
   const toggle = h('input', 'sw'); toggle.type = 'checkbox';
-  top.append(lbl('Диктовать на компьютере', 'Живой текст и итоговая расшифровка без Groq и посредника Google. Для всех профилей.'), toggle);
+  top.append(lbl('Диктовать на компьютере', 'Распознавание речи без интернета во всех профилях.'), toggle);
   const mid = h('div', 'rt mid'), status = h('div', 'status', '<i></i><span></span>');
   const get = h('button', 'btn pri', 'Скачать'), bar = h('div', 'pbar', '<b></b>');
   mid.append(status, get); r.append(top, mid, bar); P.append(r);
@@ -433,8 +433,33 @@ function buildTiny() {
   sw('tinyFast', 'Снизить нагрузку', 'Ускоряет обработку пауз и концов фраз. Точность может снизиться.');
   seg('live', 'Живой текст', [['off', 'Нет'], ['tap', 'По клику'], ['always', 'Всегда']], 'Нажми на точку в капсуле, чтобы открыть текст.');
   sw('review', 'Проверить перед вставкой', 'Можно поправить текст перед отправкой в программу.');
-  P.append(h('div', 'note', '<div><b>Текст на языке речи.</b> Перевод, словарь Groq и умная причёска приостановлены в режиме TinyASR. Обычная очистка работает. Выключи TinyASR, чтобы вернуться к облачным настройкам.</div>'));
-  const info = h('button', 'btn', 'TinyASR · исходный код и лицензия');
+  sec('Перевод');
+  sw('tinyTranslate', 'Переводить текст', 'Groq получит только готовый текст. Звук остаётся на компьютере.');
+  const target = row('', 'Язык перевода', 'Во время диктовки виден оригинал.');
+  const to = dd({width:'185px', onchange: v => set('tinyTo', v)});
+  to.setItems(RA.TRL.map(([v, t]) => ({ v, t })));
+  target.append(to.el);
+  const connection = h('div', 'row');
+  const label = h('div', 'status', '<i></i><span></span>');
+  const key = h('button', 'btn', 'Ключ Groq');
+  key.onclick = () => go('key');
+  connection.append(label, key);
+  P.append(target, connection);
+  function paintTranslation() {
+    const s = S_(), a = RA.auth();
+    target.hidden = connection.hidden = !s.tinyTranslate;
+    to.set(s.tinyTo);
+    const proxy = RA.isProxy(a.vu);
+    const ok = a.vk && a.ok && (!proxy || a.chat);
+    label.className = 'status' + (ok ? ' ok' : '');
+    label.lastChild.textContent = !a.vk ? 'Для перевода нужен ключ Groq' :
+      !a.ok ? 'Проверь ключ Groq' : proxy && !a.chat ? 'Обнови посредник Google для перевода' :
+      proxy ? 'Groq через посредник Google' : 'Groq напрямую';
+  }
+  UI.push(paintTranslation);
+  const show = SHOW.tiny;
+  SHOW.tiny = () => { paintTranslation(); return show(); };
+  const info = h('button', 'tiny-license', 'TinyASR · исходный код и лицензия ↗');
   info.onclick = () => openUrl('https://github.com/mishakozlov723-wq/retocker-absolute/releases/tag/tiny-stream-v1');
   P.append(info);
 }
@@ -462,7 +487,7 @@ function buildText() {
     const s = dd({ width: '200px', onchange: v => set('tr', v) });
     s.setItems([{ v: 'off', t: 'Не переводить' }, ...RA.TRL.map(([v, t]) => ({ v, t: 'На ' + t }))]);
     r.append(s.el); P.append(r);
-    UI.push(() => { r.inert = !!S_().tiny; r.classList.toggle('dis', r.inert); s.set(S_().tiny ? 'off' : S_().tr || 'off'); });
+    UI.push(() => { r.hidden = !!S_().tiny; s.set(S_().tr || 'off'); });
   }
   sw('review', 'Проверить перед вставкой', 'Сначала окно с текстом: поправил — Enter', { tip: 'review' });
   sw('revBtn', 'Кнопка «Проверю перед вставкой»', 'В панели с текстом во время речи: нажал — после диктовки откроется окно проверки, только в этот раз', { dis: () => S_().review || S_().live === 'off' });
@@ -642,7 +667,7 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
 `;
 function keyState() {
   const a = RA.auth();
-  $('#keyDot').hidden = S_().tiny || !!(a.vk && a.ok);
+  $('#keyDot').hidden = (S_().tiny && !S_().tinyTranslate) || !!(a.vk && a.ok);
   return a;
 }
 function buildKey() {
@@ -662,9 +687,9 @@ function buildKey() {
   r2.append(u); P.append(r2);
   const r3 = h('div', 'row'), st = h('div', 'status', '<i></i><span>Нажми «Проверить»</span>'), chk = h('button', 'btn pri', 'Проверить');
   UI.push(() => {
-    alt.firstChild.textContent = S_().tiny ? 'TinyASR включён. Подключение к Groq приостановлено.' : 'Для диктовки без ключа включи TinyASR.';
+    alt.firstChild.textContent = S_().tiny ? (S_().tinyTranslate ? 'TinyASR распознаёт речь. Groq переводит готовый текст.' : 'TinyASR включён. Подключение к Groq приостановлено.') : 'Для диктовки без ключа включи TinyASR.';
     warn.style.display = S_().tiny || RA.auth().vk ? 'none' : '';
-    chk.disabled = !!S_().tiny;
+    chk.disabled = S_().tiny && !S_().tinyTranslate;
   });
   r3.append(st, chk); P.append(r3);
   const showSt = (cls, t) => { st.className = 'status ' + cls; st.lastChild.textContent = t; };
@@ -862,7 +887,7 @@ function init() {
     if (e.key === RA.KEY) { cap.reload(); refresh(); if (cur === 'home') refreshHome(); }
     if (e.key === RA.STATS && cur === 'home') refreshHome();
     if (window.USAGE && e.key === window.USAGE.KEY && cur === 'limits') refreshLimits();
-    if (e.key === RA.AUTH) keyState();
+    if (e.key === RA.AUTH) { keyState(); if (cur === 'tiny') SHOW.tiny(); }
     if (e.key === RA.PROF) paintProf();
   });
   addEventListener('blur', () => { if (hkRec) hkStop(); });

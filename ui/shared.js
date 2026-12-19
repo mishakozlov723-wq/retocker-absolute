@@ -13,7 +13,7 @@
     // «Текст внутри капсулы»: no separate panel — the capsule itself grows into the block with the text
     inl: false,
     // the local speech model (when it is downloaded): words at once; the colour of the corrections afterwards
-    tiny: false, tinyLang: 'ru', tinyFast: false, fast: true, fixc: 'blue',
+    tiny: false, tinyLang: 'ru', tinyFast: false, tinyTranslate: false, tinyTo: 'en', fast: true, fixc: 'blue',
     // after speech
     review: false, revBtn: true, clean: true, smart: true,
     // «Мгновенный перевод»: the language the dictated text is translated into before it is inserted ('off' — as spoken)
@@ -64,15 +64,15 @@
     const p = profs(); if (!p) return;
     const was = JSON.stringify(p);
     // the dictionary, filler phrases and microphone are the same in every profile
-    p.list.forEach(x => { if (x.id === p.cur) x.v = { ...S }; else { x.v.tiny = S.tiny; x.v.tinyLang = S.tinyLang; x.v.tinyFast = S.tinyFast; x.v.dict = S.dict; x.v.fillers = S.fillers; x.v.mic = S.mic; } });
+    p.list.forEach(x => { if (x.id === p.cur) x.v = { ...S }; else { x.v.tiny = S.tiny; x.v.tinyLang = S.tinyLang; x.v.tinyFast = S.tinyFast; x.v.tinyTranslate = S.tinyTranslate; x.v.tinyTo = S.tinyTo; x.v.dict = S.dict; x.v.fillers = S.fillers; x.v.mic = S.mic; } });
     if (JSON.stringify(p) !== was) setProfs(p);
   }
   // turn a profile on (manual: a profile without programs becomes the one for all the other programs)
   function useProf(id, manual) {
     const p = profs(), c = p && p.list.find(x => x.id === id); if (!c) return null;
     p.cur = id; if (manual && !c.apps.length) p.base = id; setProfs(p);
-    const { fillers, tiny, tinyLang, tinyFast } = load();
-    const S = { ...DEF, ...c.v, fillers, tiny, tinyLang, tinyFast }; for (const k in S) if (!(k in DEF)) delete S[k];
+    const { fillers, tiny, tinyLang, tinyFast, tinyTranslate, tinyTo } = load();
+    const S = { ...DEF, ...c.v, fillers, tiny, tinyLang, tinyFast, tinyTranslate, tinyTo }; for (const k in S) if (!(k in DEF)) delete S[k];
     save(S); return S;
   }
   const appKey = s => String(s || '').trim().toLowerCase().replace(/\.exe$/, '');

@@ -304,3 +304,6 @@ select.in option{background:#262626}
 .limit-bar{height:6px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden}.limit-bar i{display:block;height:100%;background:var(--ok);border-radius:8px;transition:width .25s}.limit-caption,.limit-note{font-size:11.5px;color:var(--tx3);margin-top:9px}.limit-note{margin:17px 10px 0;line-height:1.5}
 
 #tinyDot{background:var(--ok)}
+#p-tiny.on{display:flex;flex-direction:column;min-height:100%;padding-bottom:12px}
+.tiny-license{align-self:flex-end;margin-top:auto;padding:20px 10px 4px;color:var(--tx3);font-size:11px;font-weight:500}
+.tiny-license:hover,.tiny-license:focus-visible{color:var(--tx);text-decoration:underline}

@@ -498,7 +498,7 @@ async function finish() {
         if (f === flow) fail('Проверь TinyASR', 'tiny');
         return;
       }
-      if (f === flow) return showResult(f, text.trim(), dur, true);
+      if (f === flow) return showResult(f, text.trim(), dur, true, session.target);
       return;
     }
     blob = await micStop(w);
@@ -521,19 +521,19 @@ async function recognize(f, blob, dur) {
   if (f !== flow) return;
   return showResult(f, stripHall(txt), dur, false);
 }
-async function showResult(f, txt, dur, offline) {
+async function showResult(f, txt, dur, offline, target) {
   if (!txt) { fail('Ничего не услышал'); return; }
   finalF = f;
   const live = panelOpen && words.some(w => !w.dead);
   if (live) { fixText(txt); await sleep(FIXHOLD / K()); }
   else { setLiveText(txt); await sleep(panelOpen ? 260 : 0); }
   if (f !== flow) return;
-  return polishAndGo(f, true, dur, offline);
+  return polishAndGo(f, true, dur, offline, target);
 }
 // how long the correction is shown before the text goes in (the letters are settled by then)
 const FIXHOLD = 680;
 let finalF = 0;
-async function polishAndGo(f, real, dur = 0, offline = false) {
+async function polishAndGo(f, real, dur = 0, offline = false, target = 'off') {
   const k = K();
   if (S.clean) {
     if (real) {
@@ -552,10 +552,12 @@ async function polishAndGo(f, real, dur = 0, offline = false) {
   let text = S.clean ? cleanOf(list) : list.map(w => w.t).join(' ');
   // «Мгновенный перевод»: the finished text goes in already translated (and is shown that way first, if the text is open)
   noTr = false;
-  if (!offline && real && S.tr && S.tr !== 'off' && ENV.translate && text) {
+  // A local recording needs explicit consent both at start and when sending.
+  const to = offline ? (S.tiny && S.tinyTranslate && S.tinyTo === target ? target : 'off') : S.tr;
+  if (real && to && to !== 'off' && ENV.translate && text) {
     procTxt.textContent = lTitle.textContent = 'Перевожу…'; retarget();
     let t = null;
-    try { t = await ENV.translate(text, S.tr); } catch (e) { RA.log('translate: ' + e.message); }
+    try { t = await ENV.translate(text, to, offline); } catch (e) { RA.log('translate: ' + e.message); }
     if (f !== flow) return;
     if (t) { text = t; if (panelOpen) { setLiveText(t); await sleep(520 / k); if (f !== flow) return; } }
     else noTr = true; // no answer: the text goes in as it was spoken, and the capsule says so

@@ -38,6 +38,7 @@
     const failed = e => { error = e || 'TinyASR'; };
     let queue = invoke('tiny_start', { id, lang: s.tinyLang, fast: !!s.tinyFast }).catch(failed);
     return {
+      target: s.tinyTranslate ? s.tinyTo : 'off',
       feed(pcm) {
         if (!closed) queue = queue.then(() => !error && RA.asrFeed(id, pcm, true)).catch(failed);
       },
@@ -85,7 +86,7 @@
     local,
     recognize: (blob, o) => window.VOICE.recognize(blob, o),
     polish: text => window.VOICE.polish(text),
-    translate: (text, to) => window.VOICE.translate(text, to),
+    translate: (text, to, local) => window.VOICE.translate(text, to, local),
     ready: api => {
       cap = api;
       syncHotkey(api.S);

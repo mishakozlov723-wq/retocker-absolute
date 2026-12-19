@@ -44,6 +44,7 @@ jobs:
           node scripts/test-fillers.mjs
           node scripts/test-target-cleanup.mjs
           node scripts/test-usage.mjs
+          node scripts/test-tiny-translation.mjs
 
       - name: Build
         shell: bash

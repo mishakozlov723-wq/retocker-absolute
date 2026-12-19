@@ -22,3 +22,18 @@ assert.equal(ctx.output,'Смотри, я нажал зелёную кнопку
 setWords('ну смотри, я нажал зелёную кнопку.');ctx.ENV.polish=async()=>null;await ctx.polishAndGo(1,true);
 assert.equal(ctx.output,'Смотри, я нажал зелёную кнопку.');
 console.log('OK: ordinary cleaning first, model applied after, disabled/error/skip preserve basic result');
+ctx.S.tiny=true; ctx.S.tr='en'; ctx.S.tinyTo='en'; ctx.S.tinyTranslate=false;
+ctx.procTxt={}; ctx.lTitle={}; ctx.retarget=()=>{};
+let translations=0;
+ctx.ENV.translate=async (text,to,local)=>{translations++;return local && to==='en' ? 'Translated' : null;};
+await ctx.polishAndGo(1,true,1,true,'en');
+assert.equal(translations,0);
+ctx.S.tinyTranslate=true;
+await ctx.polishAndGo(1,true,1,true,'off');
+assert.equal(translations,0);
+await ctx.polishAndGo(1,true,1,true,'en');
+assert.equal(ctx.output,'Translated');
+ctx.ENV.translate=async()=>{throw Error('offline')};
+await ctx.polishAndGo(1,true,1,true,'en');
+assert.equal(ctx.output,'Смотри, я нажал зелёную кнопку.');
+console.log('OK: TinyASR translation consent at both ends of a recording, original text on failure');
