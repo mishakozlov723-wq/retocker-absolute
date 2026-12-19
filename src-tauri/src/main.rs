@@ -3,6 +3,7 @@
 
 mod asr;
 mod asr_core;
+mod tiny;
 mod hook;
 mod logx;
 mod paste;
@@ -393,7 +394,7 @@ fn run_app(ctx: tauri::Context<tauri::Wry>, autostarted: bool) {
     .invoke_handler(tauri::generate_handler![
       set_hotkey, set_keys, hk_record, set_paused, set_hit, paste, copy_text, fg_app, focus_overlay, click_focus, show_settings, quit,
       app_info, autostart, set_start_in_tray, open_url, open_logs, log, win_ctl, upd_check, upd_install, asr::asr_status, asr::asr_get, asr::asr_cancel,
-      asr::asr_del, asr::asr_warm, asr::asr_start, asr::asr_feed, asr::asr_finish
+      asr::asr_del, asr::asr_warm, asr::asr_start, asr::asr_feed, asr::asr_finish, tiny::tiny_status, tiny::tiny_get, tiny::tiny_start, tiny::tiny_feed, tiny::tiny_finish
     ])
     .setup(move |app| {
       let h = app.handle().clone();

@@ -20,7 +20,7 @@
   let locOk = false, locId = 0, locCb = null;
   const locCheck = () => invoke('asr_status').then(st => {
     locOk = !!st.installed;
-    if (locOk && RA.load().fast) invoke('asr_warm').catch(() => {});
+    if (!RA.load().tiny && locOk && RA.load().fast) invoke('asr_warm').catch(() => {});
   }).catch(() => {});
   const local = {
     on: () => locOk && RA.load().fast,
@@ -29,7 +29,36 @@
     finish: id => invoke('asr_finish', { id })
   };
 
+  // Keep the entire utterance on one recognizer. Serialize IPC even while the model loads.
+  let tinyId = 0, interim;
+  function tinyStart(cb) {
+    const id = ++tinyId, s = RA.load();
+    interim = cb;
+    let error, closed = false;
+    const failed = e => { error = e || 'TinyASR'; };
+    let queue = invoke('tiny_start', { id, lang: s.tinyLang, fast: !!s.tinyFast }).catch(failed);
+    return {
+      feed(pcm) {
+        if (!closed) queue = queue.then(() => !error && RA.asrFeed(id, pcm, true)).catch(failed);
+      },
+      async finish(cancel = false) {
+        if (closed) return;
+        closed = true;
+        if (id === tinyId) interim = null;
+        await queue;
+        const text = await invoke('tiny_finish', { id, cancel: cancel || !!error });
+        if (error) throw error;
+        return text;
+      }
+    };
+  }
+  listen('tiny_text', e => {
+    const p = e.payload;
+    if (interim && p.id === tinyId) interim(p.text);
+  });
+
   window.RA_ENV = {
+    tinyStart,
     mode: 'overlay',
     stage: document.getElementById('stage'),
     task: 0,
@@ -45,7 +74,7 @@
       RA.addStat(m.words, Math.round(m.sec || 0), appName(app));
       RA.emitTo('main', 'stats');
     },
-    check: () => (RA.auth().vk ? '' : 'Нет ключа Groq'),
+    check: () => (RA.load().tiny || RA.auth().vk ? '' : 'Нет ключа Groq'),
     onChange: S => syncHotkey(S),
     onState: s => {
       if (s === lastState) return;

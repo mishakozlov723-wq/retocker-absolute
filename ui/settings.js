@@ -362,7 +362,7 @@ function buildFast() {
     else if (inst) stx(S_().fast ? 'ok' : '', S_().fast ? (S_().live === 'off' ? 'Включено — но живой текст выключен выше' : 'Включено · модель на компьютере') : 'Выключено · модель на компьютере');
     else stx('', 'Нужно один раз скачать модель распознавания');
   };
-  UI.push(() => { tg.checked = !!S_().fast; asrPaint(); });
+  UI.push(() => { r.hidden = !!S_().tiny; tg.checked = !!S_().fast; asrPaint(); });
   listen('asr_dl', e => {
     const p = e.payload || {};
     if (p.state === 'run') { asrSt = { ...asrSt, busy: true, err: null, got: p.got, total: p.total }; asrPaint(); }
@@ -384,11 +384,69 @@ function buildFixc() {
 }
 
 /* ---------------- page: text */
+function buildTiny() {
+  page('tiny'); head('TinyASR', 'распознавание речи от Telegram');
+  const r = h('div', 'row col fast'), top = h('label', 'rt');
+  const toggle = h('input', 'sw'); toggle.type = 'checkbox';
+  top.append(lbl('Диктовать на компьютере', 'Живой текст и итоговая расшифровка без Groq и посредника Google. Для всех профилей.'), toggle);
+  const mid = h('div', 'rt mid'), status = h('div', 'status', '<i></i><span></span>');
+  const get = h('button', 'btn pri', 'Скачать'), bar = h('div', 'pbar', '<b></b>');
+  mid.append(status, get); r.append(top, mid, bar); P.append(r);
+  let ready = false, busy = false, error = '', progress = 0;
+  function paint() {
+    const on = !!S_().tiny;
+    toggle.checked = on;
+    $('#tinyDot').hidden = !on;
+    keyState();
+    get.hidden = busy || ready;
+    get.textContent = error ? 'Повторить' : 'Скачать';
+    bar.hidden = !busy;
+    bar.firstChild.style.width = progress + '%';
+    status.className = 'status ' + (busy ? 'wait' : error ? 'bad' : ready ? 'ok' : '');
+    status.lastChild.textContent = busy ? 'Загрузка · ' + progress + '%' : error || (ready ?
+      (on ? 'Готово · распознавание на компьютере' : 'Модель установлена') :
+      (on ? 'Для диктовки нужна модель · 35 МБ' : 'При включении скачается 35 МБ'));
+  }
+  async function download() {
+    if (busy || ready) return;
+    busy = true; error = ''; progress = 0; paint();
+    try { await invoke('tiny_get'); ready = true; }
+    catch (e) { error = 'Не удалось скачать · ' + String(e).slice(0, 100); }
+    finally { busy = false; paint(); }
+  }
+  listen('tiny_dl', e => { progress = Math.min(99, Math.floor(e.payload / 363900)); paint(); });
+  SHOW.tiny = async () => {
+    if (!busy) { const ok = await invoke('tiny_status').catch(() => false); if (!busy) { ready = ok; paint(); } }
+  };
+  get.onclick = download;
+  toggle.onchange = () => {
+    set('tiny', toggle.checked);
+    if (S_().tiny) download();
+  };
+  UI.push(paint);
+  sec('Речь');
+  const language = row('', 'Язык речи', 'Авто выбирает между тремя языками. Один язык работает быстрее.');
+  const lang = dd({width:'185px', onchange: v => set('tinyLang', v)});
+  lang.setItems([{v:'ru',t:'Русский'}, {v:'en',t:'English'}, {v:'uk',t:'Українська'}, {v:'auto',t:'Авто'}]);
+  language.append(lang.el); P.append(language);
+  UI.push(() => lang.set(S_().tinyLang));
+  sw('tinyFast', 'Снизить нагрузку', 'Ускоряет обработку пауз и концов фраз. Точность может снизиться.');
+  seg('live', 'Живой текст', [['off', 'Нет'], ['tap', 'По клику'], ['always', 'Всегда']], 'Нажми на точку в капсуле, чтобы открыть текст.');
+  sw('review', 'Проверить перед вставкой', 'Можно поправить текст перед отправкой в программу.');
+  P.append(h('div', 'note', '<div><b>Текст на языке речи.</b> Перевод, словарь Groq и умная причёска приостановлены в режиме TinyASR. Обычная очистка работает. Выключи TinyASR, чтобы вернуться к облачным настройкам.</div>'));
+  const info = h('button', 'btn', 'TinyASR · исходный код и лицензия');
+  info.onclick = () => openUrl('https://github.com/mishakozlov723-wq/retocker-absolute/releases/tag/tiny-stream-v1');
+  P.append(info);
+}
+
 function buildText() {
   page('text'); head('Текст', 'живой текст, причёска, вставка');
   SHOW.text = asrStatus;
   sec('Живой текст');
   buildFast();
+  const tiny = h('div', 'note', '<div><b>TinyASR</b> распознаёт речь и уточняет текст после пауз.</div><button class="btn">Настроить</button>');
+  tiny.lastChild.onclick = () => go('tiny'); P.append(tiny);
+  UI.push(() => { tiny.hidden = !S_().tiny; });
   seg('live', 'Показывать текст во время речи', [['off', 'Нет'], ['tap', 'По клику'], ['always', 'Всегда']], 'По клику — нажми на точку в капсуле', { pv: 'live', tip: 'live' });
   sw('pdot', 'Точка растёт', 'Пока текст открыт, точка становится больше — вместо колечка', { pv: 'dot', tip: 'pdot', dis: () => S_().live === 'off' });
   seg('reveal', 'Как появляются слова', [['letters', 'Буквы'], ['words', 'Слова'], ['fade', 'Плавно']], '', { pv: 'live', dis: () => S_().live === 'off' });
@@ -398,13 +456,13 @@ function buildText() {
 
   sec('После речи');
   sw('clean', 'Причесать текст', 'Убрать «эээ», «ну», поставить заглавные буквы', { tip: 'clean' });
-  sw('smart', 'Умная причёска', 'Groq уберёт запинки из твоего списка, не переписывая остальной текст', { tip: 'smart', dis: () => !S_().clean });
+  sw('smart', 'Умная причёска', 'Groq уберёт запинки из твоего списка, не переписывая остальной текст', { tip: 'smart', dis: () => S_().tiny || !S_().clean });
   { // «Мгновенный перевод»
     const r = row('', 'Мгновенный перевод', 'Говоришь на своём языке — вставится уже перевод. Переводит Groq', { badge: 'НОВОЕ' });
     const s = dd({ width: '200px', onchange: v => set('tr', v) });
     s.setItems([{ v: 'off', t: 'Не переводить' }, ...RA.TRL.map(([v, t]) => ({ v, t: 'На ' + t }))]);
     r.append(s.el); P.append(r);
-    UI.push(() => { s.set(S_().tr || 'off'); });
+    UI.push(() => { r.inert = !!S_().tiny; r.classList.toggle('dis', r.inert); s.set(S_().tiny ? 'off' : S_().tr || 'off'); });
   }
   sw('review', 'Проверить перед вставкой', 'Сначала окно с текстом: поправил — Enter', { tip: 'review' });
   sw('revBtn', 'Кнопка «Проверю перед вставкой»', 'В панели с текстом во время речи: нажал — после диктовки откроется окно проверки, только в этот раз', { dis: () => S_().review || S_().live === 'off' });
@@ -419,14 +477,14 @@ function buildText() {
     const s = dd({ width: '200px', onchange: v => set('lang', v) });
     s.setItems([['ru', 'Русский'], ['auto', 'Определять самому', 'Groq поймёт язык сам'], ['en', 'English'], ['uk', 'Українська'], ['de', 'Deutsch'], ['es', 'Español'], ['kk', 'Қазақша']].map(([v, t, sub]) => ({ v, t, sub })));
     r.append(s.el); P.append(r);
-    UI.push(() => { s.set(S_().lang); });
+    UI.push(() => { r.hidden = !!S_().tiny; s.set(S_().lang); });
   }
   {
     const r = h('div', 'row col'); r.append(lbl('Словарь', 'Имена, тикеры, термины — через запятую. Groq будет писать их правильно', 'dict'));
     const t = h('textarea', 'in'); t.rows = 3; t.spellcheck = false;
     let tt = 0; t.oninput = () => { clearTimeout(tt); tt = setTimeout(() => { cap.opt({ dict: t.value }); push(); }, 300); };
     r.append(t); P.append(r);
-    UI.push(() => { if (document.activeElement !== t) t.value = S_().dict || ''; });
+    UI.push(() => { r.hidden = !!S_().tiny; if (document.activeElement !== t) t.value = S_().dict || ''; });
   }
   {
     const r = h('div', 'row col'); r.append(lbl('Слова и фразы-паразиты', 'Через запятую или с новой строки. Умная причёска уберёт их, когда это запинка, и сохранит, если они нужны по смыслу'));
@@ -584,11 +642,13 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
 `;
 function keyState() {
   const a = RA.auth();
-  $('#keyDot').hidden = !!(a.vk && a.ok);
+  $('#keyDot').hidden = S_().tiny || !!(a.vk && a.ok);
   return a;
 }
 function buildKey() {
-  page('key'); head('Ключ Groq', 'без него текст не распознаётся');
+  page('key'); head('Ключ Groq', 'для облачного распознавания');
+  const alt = h('div', 'note', '<div>Для диктовки без ключа включи TinyASR.</div><button class="btn">TinyASR</button>');
+  alt.lastChild.onclick = () => go('tiny'); P.append(alt);
   const warn = h('div', 'note warn', '<div><b>Ключа ещё нет.</b> Он бесплатный, займёт 2 минуты — инструкция ниже.</div>'); P.append(warn);
   sec('Подключение');
   const a = RA.auth();
@@ -601,6 +661,11 @@ function buildKey() {
   const u = h('input', 'in'); u.placeholder = 'https://script.google.com/macros/s/…/exec'; u.spellcheck = false; u.value = a.vu || '';
   r2.append(u); P.append(r2);
   const r3 = h('div', 'row'), st = h('div', 'status', '<i></i><span>Нажми «Проверить»</span>'), chk = h('button', 'btn pri', 'Проверить');
+  UI.push(() => {
+    alt.firstChild.textContent = S_().tiny ? 'TinyASR включён. Подключение к Groq приостановлено.' : 'Для диктовки без ключа включи TinyASR.';
+    warn.style.display = S_().tiny || RA.auth().vk ? 'none' : '';
+    chk.disabled = !!S_().tiny;
+  });
   r3.append(st, chk); P.append(r3);
   const showSt = (cls, t) => { st.className = 'status ' + cls; st.lastChild.textContent = t; };
   if (a.vk && a.ok) showSt('ok', 'Проверено — всё работает' + (a.vu ? ' через посредника' : ''));
@@ -757,7 +822,8 @@ function refreshHome() {
   const hold = S.mode === 'hold', keys = hkHtml(S.hk);
   let html = `<div class="ph"><h1>Главная</h1></div>
     <div class="hero"><div class="grow"><h2>${hold ? 'Зажми' : 'Нажми'} ${keys} и говори</h2><p>${hold ? 'Отпусти — и текст появится там, где стоит курсор.' : 'Нажми ещё раз — и текст появится там, где стоит курсор.'} Можно и мышкой: нажми на капсулу внизу экрана.</p></div></div>`;
-  if (!a.vk) html += `<div class="note warn" style="margin:8px 0 0"><div><b>Нужен ключ Groq</b> — без него текст не распознаётся. Бесплатно, 2 минуты.</div><button class="btn pri" data-go="key">Ввести ключ</button></div>`;
+  if (S.tiny) html += `<div class="note"><div><b>TinyASR</b> · диктовка на компьютере</div><button class="btn" data-go="tiny">Настроить</button></div>`;
+  else if (!a.vk) html += `<div class="note warn" style="margin:8px 0 0"><div><b>Выбери способ диктовки</b> — TinyASR без ключа или Groq через интернет.</div><button class="btn" data-go="tiny">TinyASR</button><button class="btn pri" data-go="key">Ввести ключ</button></div>`;
   else if (!a.ok) html += `<div class="note warn" style="margin:8px 0 0"><div><b>Ключ не проверен.</b> Открой «Ключ Groq» и нажми «Проверить».</div><button class="btn" data-go="key">Открыть</button></div>`;
   if (upd) html += `<div class="note" style="margin:8px 0 0"><div><b>Вышла версия ${esc(upd.version)}.</b> ${esc(upd.notes || '')}</div><button class="btn pri" data-upd>${upd.can && RA.tauri ? 'Обновить' : 'Скачать'}</button></div>`;
   html += `<div class="cards">
@@ -784,7 +850,7 @@ const { buildLimits, refreshLimits } = window.LIMITSUI({ $, page, SHOW, fmtN });
 
 /* ---------------- start */
 function init() {
-  buildPreviewBar(); buildHome(); buildCaps(); buildText(); buildCtl(); buildProf(); buildKey(); buildLimits(); buildAbout(); profNav();
+  buildPreviewBar(); buildHome(); buildCaps(); buildText(); buildTiny(); buildCtl(); buildProf(); buildKey(); buildLimits(); buildAbout(); profNav();
   if (window.TIPS) window.TIPS.init();
   refresh(); keyState();
   listen('page', e => go(String(e.payload || 'home')));
@@ -804,7 +870,7 @@ function init() {
     info = a; $('#nfoot').innerHTML = `Версия <b>${esc(a.version)}</b>`;
     if (a.updated) setTimeout(() => toast('Обновлено до ' + a.updated, 4200), 500);
   }).catch(() => { $('#nfoot').innerHTML = 'Предпросмотр'; });
-  go((location.hash || '').slice(1) || (RA.auth().vk ? 'home' : 'key'));
+  go((location.hash || '').slice(1) || (S_().tiny || RA.auth().vk ? 'home' : 'key'));
   setTimeout(() => checkUpdate(false), 1500);
   setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
   setInterval(() => { if (cur === 'limits') refreshLimits(); }, 60000);

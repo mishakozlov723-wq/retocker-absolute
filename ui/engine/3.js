@@ -31,6 +31,7 @@ function action(k) {
   if (state === 'err') {
     const a = errAct;
     if (a === 'retry' && lastAudio) return retry();
+    if (a === 'tiny' && ENV.openSettings) ENV.openSettings('tiny');
     if ((a === 'key' || a === 'mic') && ENV.openSettings) ENV.openSettings(a === 'key' ? 'key' : 'control');
     toIdle();
   }

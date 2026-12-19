@@ -13,7 +13,7 @@
     // «Текст внутри капсулы»: no separate panel — the capsule itself grows into the block with the text
     inl: false,
     // the local speech model (when it is downloaded): words at once; the colour of the corrections afterwards
-    fast: true, fixc: 'blue',
+    tiny: false, tinyLang: 'ru', tinyFast: false, fast: true, fixc: 'blue',
     // after speech
     review: false, revBtn: true, clean: true, smart: true,
     // «Мгновенный перевод»: the language the dictated text is translated into before it is inserted ('off' — as spoken)
@@ -64,14 +64,15 @@
     const p = profs(); if (!p) return;
     const was = JSON.stringify(p);
     // the dictionary, filler phrases and microphone are the same in every profile
-    p.list.forEach(x => { if (x.id === p.cur) x.v = { ...S }; else { x.v.dict = S.dict; x.v.fillers = S.fillers; x.v.mic = S.mic; } });
+    p.list.forEach(x => { if (x.id === p.cur) x.v = { ...S }; else { x.v.tiny = S.tiny; x.v.tinyLang = S.tinyLang; x.v.tinyFast = S.tinyFast; x.v.dict = S.dict; x.v.fillers = S.fillers; x.v.mic = S.mic; } });
     if (JSON.stringify(p) !== was) setProfs(p);
   }
   // turn a profile on (manual: a profile without programs becomes the one for all the other programs)
   function useProf(id, manual) {
     const p = profs(), c = p && p.list.find(x => x.id === id); if (!c) return null;
     p.cur = id; if (manual && !c.apps.length) p.base = id; setProfs(p);
-    const S = { ...DEF, ...c.v, fillers: load().fillers }; for (const k in S) if (!(k in DEF)) delete S[k];
+    const { fillers, tiny, tinyLang, tinyFast } = load();
+    const S = { ...DEF, ...c.v, fillers, tiny, tinyLang, tinyFast }; for (const k in S) if (!(k in DEF)) delete S[k];
     save(S); return S;
   }
   const appKey = s => String(s || '').trim().toLowerCase().replace(/\.exe$/, '');
@@ -129,8 +130,15 @@
   // the raw sound for the local model: 16 kHz, 16-bit pieces of 0.1 s from a microphone source node.
   // onpcm(Int16Array) is called for every piece; returns the node (disconnect it to stop)
   const TAPW = `registerProcessor('ra-tap', class extends AudioWorkletProcessor {
-    constructor() { super(); this.r = sampleRate / 16000; this.acc = 0; this.n = 0; this.pos = 0; this.out = new Int16Array(1600); this.o = 0; }
+    constructor() { super(); this.r = sampleRate / 16000; this.acc = 0; this.n = 0; this.pos = 0; this.out = new Int16Array(1600); this.o = 0;
+      this.port.onmessage = () => {
+        this.stopped = true;
+        if (this.o) this.port.postMessage(this.out.slice(0, this.o));
+        this.port.postMessage(null);
+      };
+    }
     process(inp) {
+      if (this.stopped) return false;
       const c = inp[0] && inp[0][0]; if (!c) return true;
       for (let i = 0; i < c.length; i++) {
         this.acc += c[i]; this.n++; this.pos += 1;
@@ -149,15 +157,22 @@
     if (!tapMods.has(ctx)) tapMods.set(ctx, ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([TAPW], { type: 'application/javascript' }))));
     await tapMods.get(ctx);
     const node = new AudioWorkletNode(ctx, 'ra-tap', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' });
-    node.port.onmessage = e => onpcm(e.data);
+    let drained;
+    node.flush = () => new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('PCM timeout')), 1500);
+      drained = () => { clearTimeout(t); resolve(); };
+      node.port.postMessage('finish');
+    });
+    node.port.onmessage = e => e.data === null ? drained() : onpcm(e.data);
     src.connect(node);
     return node;
   }
   // one piece to the model: the recording's id first, then the samples (sent as raw bytes, not JSON)
-  function asrFeed(id, pcm) {
+  function asrFeed(id, pcm, tiny = false) {
     const b = new Uint8Array(4 + pcm.byteLength);
     new DataView(b.buffer).setUint32(0, id, true);
     b.set(new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength), 4);
+    if (tiny) return invoke('tiny_feed', b);
     return invoke('asr_feed', b).catch(() => {});
   }
 

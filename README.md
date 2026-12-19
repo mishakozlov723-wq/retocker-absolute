@@ -38,3 +38,9 @@ https://retocker-voice.web.app/absolute/.
 До 1.0.19 программа называлась Retocker Absolute. Поэтому `identifier` остался `com.retocker.absolute` (там лежат
 настройки и ключ). До 1.0.20 включительно ставил NSIS; новый установщик сам тихо удаляет эти старые копии
 (и «Retocker Absolute», и «Retocker Voice»), настройки при этом остаются.
+
+### TinyASR
+
+Вкладка TinyASR включает автономную диктовку во всех профилях. Программа загружает отдельный [tiny-stream для Windows x64, GPL-3.0-or-later, с исходным кодом](https://github.com/mishakozlov723-wq/retocker-absolute/releases/tag/tiny-stream-v1) и модель en-ru-uk с Silero VAD из [TinyASR](https://github.com/dkaraush/tinyasr/tree/27a9038d667b49350b529dfcadb45c210f98be75). Контрольные суммы указаны в src-tauri/src/tiny.rs. Движок принимает через stdin PCM 16 кГц, mono S16LE и возвращает строки P (промежуточный текст) и F (результат после закрытия stdin). В случае ошибки перехода в облако нет.
+
+Проверка загрузки и распознавания в Windows: укажи в TINY_PCM путь к файлу с речью без заголовка в этом формате и запусти cargo test --manifest-path src-tauri/Cargo.toml local_dictation -- --ignored --nocapture.

@@ -336,8 +336,10 @@ function stripHall(t) {
 }
 // the microphone opens on the very first key press and records at once (so the first word is never cut)
 function micOpen() {
-  if (warm && !warm.dead) return warm;
-  const w = { chunks: [], peak: 0, vox: 0, dead: false, wantTap: !!(ENV.local && ENV.local.on()) };
+  const tiny = !!(ENV.tinyStart && RA.load().tiny);
+  if (warm && !warm.dead && warm.tiny === tiny) return warm;
+  if (warm) micClose(warm);
+  const w = { tiny, pending: [], chunks: [], peak: 0, vox: 0, dead: false, wantTap: !!(ENV.local && ENV.local.on()) };
   w.p = (async () => {
     const dev = S.mic;
     let stream;
@@ -349,6 +351,16 @@ function micOpen() {
       actx = actx || new AudioContext(); if (actx.state === 'suspended') actx.resume();
       w.src = actx.createMediaStreamSource(stream); w.an = actx.createAnalyser(); w.an.fftSize = 1024; w.src.connect(w.an); w.buf = new Float32Array(1024);
     } catch (e) { RA.log('analyser: ' + e.message); }
+    if (w.tiny) {
+      try {
+        w.tap = await RA.pcmTap(actx, w.src, pcm => {
+          if (!w.dead) w.onpcm ? w.onpcm(pcm) : w.pending.push(pcm);
+        });
+        if (w.dead) w.tap.disconnect();
+      } catch (e) { RA.log('tiny tap: ' + e); micClose(w); throw new Error('tap'); }
+      w.tRec = performance.now();
+      return w;
+    }
     if (w.wantTap && w.src) RA.pcmTap(actx, w.src, pcm => { if (w.onpcm && !w.dead) w.onpcm(pcm); }).then(n => { w.tap = n; if (w.dead) n.disconnect(); }, e => RA.log('tap: ' + e.message));
     w.mr = new MediaRecorder(stream, MIME ? { mimeType: MIME, audioBitsPerSecond: 32000 } : {});
     w.mr.ondataavailable = e => { if (e.data && e.data.size) w.chunks.push(e.data); };
@@ -363,6 +375,7 @@ function micOpen() {
 function micClose(w) {
   if (!w) return;
   w.dead = true;
+  if (w.session) w.session.finish(true).catch(() => {});
   try { if (w.mr && w.mr.state !== 'inactive') { w.mr.ondataavailable = null; w.mr.onstop = null; w.mr.stop(); } } catch (e) {}
   if (w.stream) w.stream.getTracks().forEach(t => t.stop());
   try { w.src && w.src.disconnect(); } catch (e) {}
@@ -415,7 +428,14 @@ function startRec(o = {}) {
     r.w.p.catch(e => { if (rec === r && e.message !== 'closed') { RA.log('mic: ' + (e.name || '') + ' ' + e.message); fail(micErr(e), 'mic'); } });
     if (ENV.onStart) ENV.onStart();
     // the local model (when downloaded and on): words at once from the raw sound, no requests to Groq meanwhile
-    if (ENV.local && S.live !== 'off' && r.w.wantTap && ENV.local.on()) {
+    if (r.w.tiny) {
+      lastAudio = null;
+      const session = r.w.session = ENV.tinyStart(t => {
+        if (rec === r && state === 'rec' && S.live !== 'off' && t) voskText(t);
+      });
+      r.w.onpcm = session.feed;
+      r.w.pending.splice(0).forEach(session.feed);
+    } else if (ENV.local && S.live !== 'off' && r.w.wantTap && ENV.local.on()) {
       r.loc = ENV.local.start(t => { if (rec === r && state === 'rec' && t) voskText(t); });
       r.w.onpcm = pcm => ENV.local.feed(r.loc, pcm);
     }
@@ -431,7 +451,7 @@ function startRec(o = {}) {
 const PGAP = 3300;
 function partialLoop(r, now) {
   clearTimeout(r.pt);
-  if (r.loc) return;
+  if (r.loc || r.w?.tiny) return;
   const t = performance.now(), since = t - (r.lastP || -1e9), every = Math.max(PGAP, (t - r.t0) * .055);
   const gap = !panelOpen || r.busy ? 400 : Math.max(now ? 0 : every - since, 1000 - since, 0) + (r.back || 0);
   r.pt = setTimeout(async () => {
@@ -464,6 +484,23 @@ async function finish() {
     if (dur < .5 || w.peak < .2) { micClose(w); sound('cancel'); setState('idle'); shake(); RA.log(`skipped: ${dur.toFixed(2)}s peak ${w.peak.toFixed(2)}`); return; }
     sound('stop');
     setState('proc');
+    if (w.tiny) {
+      const session = w.session;
+      let text;
+      try {
+        await w.tap.flush();
+        w.session = null;
+        micClose(w);
+        text = await session.finish();
+      } catch (e) {
+        micClose(w);
+        RA.log('tiny: ' + String(e));
+        if (f === flow) fail('Проверь TinyASR', 'tiny');
+        return;
+      }
+      if (f === flow) return showResult(f, text.trim(), dur, true);
+      return;
+    }
     blob = await micStop(w);
     if (f !== flow) return;
     lastAudio = { blob, dur };
@@ -482,25 +519,27 @@ async function recognize(f, blob, dur) {
   try { txt = await ENV.recognize(blob, { sec: dur }); }
   catch (e) { if (f === flow) fail(e.message || 'Не получилось распознать', e.act || 'retry'); return; }
   if (f !== flow) return;
-  txt = stripHall(txt);
+  return showResult(f, stripHall(txt), dur, false);
+}
+async function showResult(f, txt, dur, offline) {
   if (!txt) { fail('Ничего не услышал'); return; }
   finalF = f;
   const live = panelOpen && words.some(w => !w.dead);
   if (live) { fixText(txt); await sleep(FIXHOLD / K()); }
   else { setLiveText(txt); await sleep(panelOpen ? 260 : 0); }
   if (f !== flow) return;
-  return polishAndGo(f, true, dur);
+  return polishAndGo(f, true, dur, offline);
 }
 // how long the correction is shown before the text goes in (the letters are settled by then)
 const FIXHOLD = 680;
 let finalF = 0;
-async function polishAndGo(f, real, dur = 0) {
+async function polishAndGo(f, real, dur = 0, offline = false) {
   const k = K();
   if (S.clean) {
     if (real) {
       // Start with exactly the same basic cleanup as when smart cleanup is off.
       planLocal();
-      if (S.smart && ENV.polish) {
+      if (!offline && S.smart && ENV.polish) {
         const base = cleanOf(words.filter(w => !w.dead));
         try { const c = await ENV.polish(base); if (f !== flow) return; if (c && c !== base) planTo(c); } catch (e) { RA.log('polish: ' + e.message); }
       }
@@ -513,7 +552,7 @@ async function polishAndGo(f, real, dur = 0) {
   let text = S.clean ? cleanOf(list) : list.map(w => w.t).join(' ');
   // «Мгновенный перевод»: the finished text goes in already translated (and is shown that way first, if the text is open)
   noTr = false;
-  if (real && S.tr && S.tr !== 'off' && ENV.translate && text) {
+  if (!offline && real && S.tr && S.tr !== 'off' && ENV.translate && text) {
     procTxt.textContent = lTitle.textContent = 'Перевожу…'; retarget();
     let t = null;
     try { t = await ENV.translate(text, S.tr); } catch (e) { RA.log('translate: ' + e.message); }
@@ -534,7 +573,7 @@ function retry() {
 function fail(msg, act) {
   flow++; endRec(); closePanel(); setEditing(false);
   errAct = act || null;
-  errTxt.textContent = msg + (act === 'retry' && lastAudio ? ' · нажми — ещё раз' : act === 'key' ? ' · открыть настройки' : '');
+  errTxt.textContent = msg + (act === 'retry' && lastAudio ? ' · нажми — ещё раз' : (act === 'tiny' || act === 'key') ? ' · открыть настройки' : '');
   setState('err'); sound('err');
   RA.log('error: ' + msg);
   idleT = setTimeout(toIdle, act === 'retry' ? 9000 : act ? 6000 : 2600);

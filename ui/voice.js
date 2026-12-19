@@ -20,6 +20,7 @@
   }
   const b64 = blob => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(',')[1] || ''); f.onerror = () => rej(f.error); f.readAsDataURL(blob); });
   async function timed(url, init, ms) {
+    if (RA.load().tiny) throw E('Включён TinyASR', 'tiny', 0);
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
     try { return await fetch(url, { ...init, signal: ac.signal }); }
     catch (e) { throw E(e.name === 'AbortError' ? 'Нет ответа — попробуй ещё раз' : 'Нет связи — попробуй ещё раз', 'retry', 0); }
