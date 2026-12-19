@@ -1,0 +1,120 @@
+1797713423 start v1.0.68 autostart=false updated=
+1797713430 debug log on (RA_DEBUG=1)
+1797713430 keyboard hook on (thread 4740)
+1797713430 raw keyboard input on (backup for the hook)
+1797713430 js: capsule up 1024x720 dpr 1 hk Ctrl+Win hold
+1797713430 hotkey applied: Ctrl+Win hold
+1797713435 hook thread alive, keys seen 0, raw only 0
+1797713440 hook thread alive, keys seen 0, raw only 0
+1797713445 hook thread alive, keys seen 0, raw only 0
+1797713450 hook thread alive, keys seen 0, raw only 0
+1797713453 keyboard hook is silent: using raw input
+1797713453 raw key vk=A2 (the hook missed it)
+1797713453 key vk=A2 sc=1D fl=0 down -> held=00000001 cand=false other=false active=false swallow=false
+1797713453 keyboard hook on (thread 4740)
+1797713453 raw key vk=5B (the hook missed it)
+1797713453 hook event Hk("down", false)
+1797713453 key vk=5B sc=5B fl=1 down -> held=01000001 cand=true other=false active=false swallow=false
+1797713454 js: state err
+1797713454 js: error: Нет ключа Groq
+1797713455 hook thread alive, keys seen 0, raw only 2
+1797713455 raw key vk=5B (the hook missed it)
+1797713455 hook event Hk("up", false)
+1797713455 key vk=5B sc=5B fl=81 up -> held=00000001 cand=false other=false active=false swallow=false
+1797713455 raw key vk=A2 (the hook missed it)
+1797713455 key vk=A2 sc=1D fl=80 up -> held=00000000 cand=false other=false active=false swallow=false
+1797713458 raw key vk=A2 (the hook missed it)
+1797713458 key vk=A2 sc=1D fl=0 down -> held=00000001 cand=false other=false active=false swallow=false
+1797713458 raw key vk=5B (the hook missed it)
+1797713458 hook event Hk("down", false)
+1797713458 key vk=5B sc=5B fl=1 down -> held=01000001 cand=true other=false active=false swallow=false
+1797713458 js: error: Нет ключа Groq
+1797713459 raw key vk=5B (the hook missed it)
+1797713459 hook event Hk("up", false)
+1797713459 keyboard hook on (thread 4740)
+1797713459 key vk=5B sc=5B fl=81 up -> held=00000001 cand=false other=false active=false swallow=false
+1797713459 raw key vk=A2 (the hook missed it)
+1797713459 key vk=A2 sc=1D fl=80 up -> held=00000000 cand=false other=false active=false swallow=false
+1797713460 js: state idle
+1797713460 hook thread alive, keys seen 0, raw only 8
+1797713461 keyboard hook: the first key arrived
+1797713461 key vk=A2 sc=1D fl=10 down -> held=00000001 cand=false other=false active=false swallow=false
+1797713461 key vk=A2 sc=1D fl=90 up -> held=00000000 cand=false other=false active=false swallow=false
+1797713461 key vk=A2 sc=1D fl=10 down -> held=00000001 cand=false other=false active=false swallow=false
+1797713461 hook event Hk("down", false)
+1797713461 key vk=5B sc=5B fl=11 down -> held=01000001 cand=true other=false active=false swallow=false
+1797713461 js: state err
+1797713461 js: error: Нет ключа Groq
+1797713462 hook event Hk("up", false)
+1797713462 key vk=5B sc=5B fl=91 up -> held=00000001 cand=false other=false active=false swallow=false
+1797713462 key vk=A2 sc=1D fl=90 up -> held=00000000 cand=false other=false active=false swallow=false
+1797713465 hook thread alive, keys seen 8, raw only 8
+1797713467 js: state idle
+1797713468 start v1.0.68 autostart=false updated=
+1797713469 debug log on (RA_DEBUG=1)
+1797713469 keyboard hook on (thread 2568)
+1797713469 raw keyboard input on (backup for the hook)
+1797713469 js: capsule up 1024x720 dpr 1 hk Ctrl+Win hold
+1797713469 hotkey applied: Ctrl+Win hold
+1797713474 hook thread alive, keys seen 0, raw only 0
+1797713478 keyboard hook is silent: using raw input
+1797713478 raw key vk=A2 (the hook missed it)
+1797713478 keyboard hook on (thread 2568)
+1797713478 key vk=A2 sc=1D fl=0 down -> held=00000001 cand=false other=false active=false swallow=false
+1797713478 raw key vk=5B (the hook missed it)
+1797713478 hook event Hk("down", false)
+1797713478 key vk=5B sc=5B fl=1 down -> held=01000001 cand=true other=false active=false swallow=false
+1797713478 js: state err
+1797713478 js: error: Нет ключа Groq
+1797713479 hook thread alive, keys seen 0, raw only 2
+1797713479 raw key vk=5B (the hook missed it)
+1797713479 hook event Hk("up", false)
+1797713479 key vk=5B sc=5B fl=81 up -> held=00000001 cand=false other=false active=false swallow=false
+1797713479 raw key vk=A2 (the hook missed it)
+1797713479 key vk=A2 sc=1D fl=80 up -> held=00000000 cand=false other=false active=false swallow=false
+1797713482 asr selftest: folder C:\Users\runneradmin\AppData\Local\com.retocker.absolute\asr\ru1
+1797713485 asr selftest: downloaded in 3.9s, 50581954 bytes on disk
+1797713487 asr: model loaded in 1480 ms
+1797713487 asr selftest: first words after 0.7s of speech: "слу"
+1797713487 asr selftest: recognised 13.7s of speech in 289 ms (rtf 0.021)
+1797713487 asr selftest: text: слушай напиши серёге что встреча переносится на четверг часа на три и пусть захватят ноутбук посмотрим его стратегию по фьючерсам на нефть если не сможет ну пусть просто скинет таблицу в телеграм я сам разберусь
+1797713489 start v1.0.20 autostart=true
+1797713490 keyboard hook on (thread 2784)
+1797713490 raw keyboard input on (backup for the hook)
+1797713490 js: capsule up 1024x720 dpr 1 hk Ctrl+Win hold
+1797713495 Setup v1.0.68
+1797713504 setup v1.0.68: into C:\Users\runneradmin\AppData\Local\Programs\Retocker Voice autostart=true desktop=true
+1797713505 setup: old Retocker Voice at C:\Users\runneradmin\AppData\Local\Retocker Voice removed: Ok(Some(0))
+1797713505 setup: installed C:\Users\runneradmin\AppData\Local\Programs\Retocker Voice\retocker-voice.exe
+1797713510 start v1.0.68 autostart=false updated=
+1797713510 debug log on (RA_DEBUG=1)
+1797713510 keyboard hook on (thread 6308)
+1797713510 raw keyboard input on (backup for the hook)
+1797713510 js: capsule up 1024x720 dpr 1 hk Ctrl+Win hold
+1797713510 hotkey applied: Ctrl+Win hold
+1797713512 asr: model loaded in 1474 ms
+1797713515 hook thread alive, keys seen 0, raw only 0
+1797713520 test update: manifest Ok("9.9.9")
+1797713520 update: 1.0.68 -> 9.9.9 from D:\a\_temp\payload.exe
+1797713520 update: applied 9.9.9, restarting
+1797713520 waited for the old copy (5048): gone
+1797713520 start v1.0.68 autostart=false updated=9.9.9
+1797713520 debug log on (RA_DEBUG=1)
+1797713520 keyboard hook on (thread 1800)
+1797713520 raw keyboard input on (backup for the hook)
+1797713520 js: capsule up 1024x720 dpr 1 hk Ctrl+Win hold
+1797713521 hotkey applied: Ctrl+Win hold
+1797713522 asr: model loaded in 1443 ms
+1797713525 hook thread alive, keys seen 0, raw only 0
+1797713530 hook thread alive, keys seen 0, raw only 0
+1797713535 hook thread alive, keys seen 0, raw only 0
+1797713537 Uninstall v1.0.68
+1797713542 uninstall: Some("C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Retocker Voice") wipe=false
+1797713553 setup v1.0.68: into C:\Users\runneradmin\AppData\Local\Programs\Retocker Voice autostart=true desktop=false
+1797713553   6% Закрываю Retocker Voice…
+1797713553   18% Убираю прошлую версию…
+1797713553   45% Копирую программу…
+1797713553   70% Создаю ярлыки…
+1797713553   86% Записываю в Windows…
+1797713553   100% Готово
+1797713553 setup: installed C:\Users\runneradmin\AppData\Local\Programs\Retocker Voice\retocker-voice.exe

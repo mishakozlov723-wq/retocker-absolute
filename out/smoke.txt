@@ -1,0 +1,89 @@
+exe: D:\a\retocker-absolute\retocker-absolute\src-tauri\target\release\retocker-voice.exe (8001536 bytes)
+work area: {X=0,Y=0,Width=1024,Height=720}
+foreground: Retocker Voice
+settings window: 12,20 - 1028,709 visible=True
+window under the mouse away from the capsule: 'Retocker Voice'
+window under the mouse on the capsule: 'Retocker Voice — капсула'
+start menu check — foreground: Retocker Voice
+test hook (hook 262689 err 0): system sees LCtrl: 32768
+test hook saw 2 key events (2 sent)
+after the cross: settings visible=False
+after a second start: settings visible=True
+tray start: capsule visible=False, settings visible=False
+tray start, after the hotkey: capsule visible=True, window under the mouse away from the capsule: 'C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent', foreground: 'Retocker Voice — капсула'
+---- app log
+1797713423 start v1.0.68 autostart=false updated=
+1797713430 debug log on (RA_DEBUG=1)
+1797713430 keyboard hook on (thread 4740)
+1797713430 raw keyboard input on (backup for the hook)
+1797713430 js: capsule up 1024x720 dpr 1 hk Ctrl+Win hold
+1797713430 hotkey applied: Ctrl+Win hold
+1797713435 hook thread alive, keys seen 0, raw only 0
+1797713440 hook thread alive, keys seen 0, raw only 0
+1797713445 hook thread alive, keys seen 0, raw only 0
+1797713450 hook thread alive, keys seen 0, raw only 0
+1797713453 keyboard hook is silent: using raw input
+1797713453 raw key vk=A2 (the hook missed it)
+1797713453 key vk=A2 sc=1D fl=0 down -> held=00000001 cand=false other=false active=false swallow=false
+1797713453 keyboard hook on (thread 4740)
+1797713453 raw key vk=5B (the hook missed it)
+1797713453 hook event Hk("down", false)
+1797713453 key vk=5B sc=5B fl=1 down -> held=01000001 cand=true other=false active=false swallow=false
+1797713454 js: state err
+1797713454 js: error: Нет ключа Groq
+1797713455 hook thread alive, keys seen 0, raw only 2
+1797713455 raw key vk=5B (the hook missed it)
+1797713455 hook event Hk("up", false)
+1797713455 key vk=5B sc=5B fl=81 up -> held=00000001 cand=false other=false active=false swallow=false
+1797713455 raw key vk=A2 (the hook missed it)
+1797713455 key vk=A2 sc=1D fl=80 up -> held=00000000 cand=false other=false active=false swallow=false
+1797713458 raw key vk=A2 (the hook missed it)
+1797713458 key vk=A2 sc=1D fl=0 down -> held=00000001 cand=false other=false active=false swallow=false
+1797713458 raw key vk=5B (the hook missed it)
+1797713458 hook event Hk("down", false)
+1797713458 key vk=5B sc=5B fl=1 down -> held=01000001 cand=true other=false active=false swallow=false
+1797713458 js: error: Нет ключа Groq
+1797713459 raw key vk=5B (the hook missed it)
+1797713459 hook event Hk("up", false)
+1797713459 keyboard hook on (thread 4740)
+1797713459 key vk=5B sc=5B fl=81 up -> held=00000001 cand=false other=false active=false swallow=false
+1797713459 raw key vk=A2 (the hook missed it)
+1797713459 key vk=A2 sc=1D fl=80 up -> held=00000000 cand=false other=false active=false swallow=false
+1797713460 js: state idle
+1797713460 hook thread alive, keys seen 0, raw only 8
+1797713461 keyboard hook: the first key arrived
+1797713461 key vk=A2 sc=1D fl=10 down -> held=00000001 cand=false other=false active=false swallow=false
+1797713461 key vk=A2 sc=1D fl=90 up -> held=00000000 cand=false other=false active=false swallow=false
+1797713461 key vk=A2 sc=1D fl=10 down -> held=00000001 cand=false other=false active=false swallow=false
+1797713461 hook event Hk("down", false)
+1797713461 key vk=5B sc=5B fl=11 down -> held=01000001 cand=true other=false active=false swallow=false
+1797713461 js: state err
+1797713461 js: error: Нет ключа Groq
+1797713462 hook event Hk("up", false)
+1797713462 key vk=5B sc=5B fl=91 up -> held=00000001 cand=false other=false active=false swallow=false
+1797713462 key vk=A2 sc=1D fl=90 up -> held=00000000 cand=false other=false active=false swallow=false
+1797713465 hook thread alive, keys seen 8, raw only 8
+1797713467 js: state idle
+1797713468 start v1.0.68 autostart=false updated=
+1797713469 debug log on (RA_DEBUG=1)
+1797713469 keyboard hook on (thread 2568)
+1797713469 raw keyboard input on (backup for the hook)
+1797713469 js: capsule up 1024x720 dpr 1 hk Ctrl+Win hold
+1797713469 hotkey applied: Ctrl+Win hold
+1797713474 hook thread alive, keys seen 0, raw only 0
+1797713478 keyboard hook is silent: using raw input
+1797713478 raw key vk=A2 (the hook missed it)
+1797713478 keyboard hook on (thread 2568)
+1797713478 key vk=A2 sc=1D fl=0 down -> held=00000001 cand=false other=false active=false swallow=false
+1797713478 raw key vk=5B (the hook missed it)
+1797713478 hook event Hk("down", false)
+1797713478 key vk=5B sc=5B fl=1 down -> held=01000001 cand=true other=false active=false swallow=false
+1797713478 js: state err
+1797713478 js: error: Нет ключа Groq
+1797713479 hook thread alive, keys seen 0, raw only 2
+1797713479 raw key vk=5B (the hook missed it)
+1797713479 hook event Hk("up", false)
+1797713479 key vk=5B sc=5B fl=81 up -> held=00000001 cand=false other=false active=false swallow=false
+1797713479 raw key vk=A2 (the hook missed it)
+1797713479 key vk=A2 sc=1D fl=80 up -> held=00000000 cand=false other=false active=false swallow=false
+ok
