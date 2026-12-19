@@ -208,6 +208,10 @@ fn name_vk(n: &str) -> Option<u32> {
 pub fn set_hotkey(combo: &str, hold: bool) -> bool {
   let Some((req, key)) = parse(combo) else { return false };
   let mut s = st();
+  // A settings refresh during hold must not discard the pending release.
+  if s.req == req && s.key == key && s.hold == hold {
+    return true;
+  }
   s.req = req;
   s.key = key;
   s.hold = hold;
@@ -222,7 +226,10 @@ pub fn set_keys(esc: bool, enter: bool) {
   s.enter = enter;
 }
 pub fn set_record(on: bool) {
-  st().rec_until = if on { Some(Instant::now() + Duration::from_secs(20)) } else { None };
+  let mut s = st();
+  s.active = false;
+  s.cand = false;
+  s.rec_until = if on { Some(Instant::now() + Duration::from_secs(20)) } else { None };
 }
 pub fn set_paused(on: bool) {
   let mut s = st();
@@ -431,6 +438,15 @@ fn handle_(down: bool, kb: &KBDLLHOOKSTRUCT) -> bool {
       return true;
     }
     s.swallow.retain(|v| *v != vk);
+    // Recording consumes keydown, but the settings UI also needs modifier
+    // releases to complete Ctrl+Win etc. Always clear the physical bit, even
+    // if the main key already ended the recording.
+    s.held &= !bit;
+    if s.rec_until.is_some_and(|t| Instant::now() < t) {
+      drop(s);
+      send(Ev::Rec { name: vk_name(vk), down: false, m: bit != 0 });
+      return true;
+    }
     if s.key == vk && s.active {
       s.active = false;
       drop(s);
@@ -686,4 +702,39 @@ pub fn start(on_ev: impl Fn(Ev) + Send + 'static) {
       DispatchMessageW(&m);
     }
   });
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn hotkey_rebind_and_release() {
+    // Exercise the state machine in-process, without a system hook or real keystrokes.
+    let (tx, rx) = channel();
+    assert!(TX.set(Mutex::new(tx)).is_ok());
+    let key = |vk, down| handle_(down, &KBDLLHOOKSTRUCT { vkCode: vk, ..Default::default() });
+    assert!(set_hotkey("Ctrl+Win", true));
+    assert!(set_hotkey("Ctrl+`", false));
+    assert_eq!(st().key, 0xC0);
+    assert!(!st().hold);
+    key(0xA2, true);
+    assert!(key(0xC0, true));
+    assert!(matches!(rx.try_recv(), Ok(Ev::Hk("down", false))));
+    assert!(set_hotkey("Ctrl+`", false));
+    assert!(key(0xC0, false));
+    assert!(matches!(rx.try_recv(), Ok(Ev::Hk("up", false))));
+    key(0xA2, false);
+
+    set_record(true);
+    for (vk, down) in [(0xA2, true), (0x5B, true), (0x5B, false)] {
+      assert!(key(vk, down));
+      assert!(matches!(rx.try_recv(), Ok(Ev::Rec {down:d,m:true,..}) if d == down));
+    }
+    set_record(false);
+    assert!(set_hotkey("Ctrl+Win", true));
+    assert!(key(0xA2, false));
+    assert_eq!(st().held, 0);
+    assert!(st().swallow.is_empty());
+  }
 }

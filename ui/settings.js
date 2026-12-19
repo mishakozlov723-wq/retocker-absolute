@@ -537,7 +537,7 @@ function hkStart(btn) {
 }
 function hkStop() { if (!hkRec) return; clearTimeout(hkRec.t); hkRec.btn.classList.remove('rec'); hkRec = null; invoke('hk_record', { on: false }).catch(() => {}); refresh(); }
 function hkShow() { if (!hkRec) return; hkRec.btn.innerHTML = hkRec.mods.length ? hkHtml([...new Set(hkRec.mods.map(GEN))].join('+')) + '<span>+ …</span>' : 'Нажми клавиши…'; }
-function hkSet(c) { hkStop(); cap.opt({ hk: c }); push(); refresh(); toast('Горячая клавиша: ' + RA.hkLabel(c)); }
+function hkSet(c) { hkStop(); cap.opt({ hk: c }); RA.emitTo('capsule', 'rebind'); push(); refresh(); toast('Горячая клавиша: ' + RA.hkLabel(c)); }
 function hkEvent(p) {
   if (!hkRec) return;
   const { name, down, m } = p;

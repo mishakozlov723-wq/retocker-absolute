@@ -10,9 +10,24 @@
   addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 
   let app = null, cap = null, sent = '', lastState = 'idle';
-  function syncHotkey(S) {
-    const k = S.hk + '|' + S.mode; if (k === sent) return; sent = k;
-    invoke('set_hotkey', { combo: S.hk, mode: S.mode }).then(ok => { if (!ok) log('bad hotkey ' + S.hk); }).catch(() => {});
+  let hotkeyQueue = Promise.resolve();
+  function syncHotkey({ hk: combo, mode }, force = false) {
+    // Serialize quick rebinds. Cache only an acknowledged native assignment.
+    hotkeyQueue = hotkeyQueue.then(async () => {
+      const k = combo + '|' + mode;
+      if (!force && k === sent) return;
+      sent = '';
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          if (await invoke('set_hotkey', { combo, mode })) sent = k;
+          else log('bad hotkey ' + combo);
+          return;
+        } catch {
+          if (attempt === 2) log('hotkey sync failed');
+          else await new Promise(resolve => setTimeout(resolve, 150));
+        }
+      }
+    });
   }
   const appName = a => (a && (a.name || a.exe || '').trim()) || '';
 
@@ -94,6 +109,7 @@
       listen('key', e => cap.key(e.payload.k));
       listen('hit', e => cap.hitInside(!!e.payload.inside));
       listen('fs', e => cap.setHidden(!!e.payload.on));
+      listen('rebind', () => syncHotkey(RA.load(), true));
       listen('cfg', () => { cap.reload(); syncHotkey(cap.S); locCheck(); });
       listen('asr', e => { const p = e.payload || {}; if (p.id === locId && locCb) locCb(p.text || ''); });
       listen('asr_dl', e => { if (e.payload && e.payload.state === 'done') locCheck(); });

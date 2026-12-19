@@ -45,6 +45,7 @@ jobs:
           node scripts/test-target-cleanup.mjs
           node scripts/test-usage.mjs
           node scripts/test-tiny-translation.mjs
+          node scripts/test-hotkey.mjs
 
       - name: Build
         shell: bash

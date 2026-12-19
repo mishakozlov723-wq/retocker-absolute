@@ -95,7 +95,11 @@ fn show_main(app: &AppHandle, page: Option<&str>) {
 
 #[tauri::command]
 fn set_hotkey(combo: String, mode: String) -> bool {
-  hook::set_hotkey(&combo, mode == "hold")
+  let ok = hook::set_hotkey(&combo, mode == "hold");
+  if ok {
+    logx::log(&format!("hotkey applied: {combo} {mode}"));
+  }
+  ok
 }
 
 #[tauri::command]
@@ -404,6 +408,9 @@ fn run_app(ctx: tauri::Context<tauri::Wry>, autostarted: bool) {
       logx::log(&format!("start v{} autostart={autostarted} updated={}", app.package_info().version, UPDATED.get().map(|s| s.as_str()).unwrap_or("")));
       win::autostart_migrate();
       asr::init(&h);
+      // Install the fallback before creating any webview. The capsule can already
+      // submit the saved combo while the settings window and tray are being built.
+      hook::set_hotkey("Ctrl+Win", true);
       let start_in_tray = starts_in_tray();
 
       // the capsule: a transparent layer over the whole work area that lets clicks through except on the capsule
@@ -496,7 +503,6 @@ fn run_app(ctx: tauri::Context<tauri::Wry>, autostarted: bool) {
         }
         _ => {}
       });
-      hook::set_hotkey("Ctrl+Win", true);
       overlay_loop(h.clone());
 
       if !autostarted && !start_in_tray {
