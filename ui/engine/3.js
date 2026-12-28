@@ -119,6 +119,16 @@ function preview(kind) {
     T(2200, end);
   } else if (kind === 'proc') {
     setState('proc'); T(1800, end);
+  } else if (S.tiny && kind === 'live') {
+    if (S.live === 'off') { end(); return; }
+    const r = startRec({ preview: true, panel: true, words: false, loop: true });
+    const samples = ['Слушай', 'Слушай, я', 'Слушай, я сейчас', 'Слушай, я сейчас проверю',
+      'Слушай, я сейчас проверяю, как', 'Слушай, я сейчас проверяю, как быстро',
+      'Слушай, я сейчас проверяю, как быстро появляются', 'Слушай, я сейчас проверяю, как быстро появляются слова.'];
+    samples.forEach((text, i) => T(450 + 410 * i, () => {
+      if (rec === r && state === 'rec') tinyText(text, i === samples.length - 1);
+    }));
+    T(4600, end);
   } else if (kind === 'live') {
     startRec({ preview: true, panel: true, loop: false });
     T(4600, end);

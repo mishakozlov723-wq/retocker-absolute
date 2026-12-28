@@ -37,3 +37,38 @@ ctx.ENV.translate=async()=>{throw Error('offline')};
 await ctx.polishAndGo(1,true,1,true,'en');
 assert.equal(ctx.output,'Смотри, я нажал зелёную кнопку.');
 console.log('OK: TinyASR translation consent at both ends of a recording, original text on failure');
+
+// All TinyASR previews use the same normalized boundaries and defer uncertain endings.
+runInNewContext(source.slice(source.indexOf('const tinyStem ='), source.indexOf('let tinyRevision')),ctx);
+function boundaries(before,after,final=false){
+  const old=before ? before.split(' ').map(t=>({t})) : [];
+  return {...ctx.tinyDiff(old,after.split(' '),final)};
+}
+assert.deepEqual(boundaries('', 'Привет!'), {head:0,tail:0,end:'Привет'});
+assert.deepEqual(boundaries('Привет!', 'Привет!'), {head:1,tail:0,end:'Привет!'});
+assert.deepEqual(boundaries('слушай я проверю', 'Слушай, я проверяю.'), {head:2,tail:0,end:'проверяю'});
+assert.deepEqual(boundaries('Буду через 15 дней', 'Буду через 15 минут.',true), {head:3,tail:0,end:'минут.'});
+assert.deepEqual(boundaries('Встреча в пятницу утром', 'Встреча завтра утром'), {head:1,tail:1,end:'утром'});
+assert.deepEqual(boundaries('Вот это текст', 'Вот текст'), {head:1,tail:1,end:'текст'});
+assert.deepEqual(boundaries('Вот текст', 'Вот этот текст'), {head:1,tail:1,end:'текст'});
+console.log('OK: TinyASR whole-word corrections, stable prefix and suffix, punctuation');
+
+// The final answer wins even while the old live hypothesis is still fading out.
+ctx.S.tinyTranslate=false;
+setWords('Совсем другая фраза');
+ctx.panelOpen=true;
+const frames=[];
+ctx.tinyText=async (t,last)=>frames.push([t,last]);
+await ctx.polishAndGo(1,true,1,true,'off','Ну буду через 15 минут.');
+assert.equal(ctx.output,'Буду через 15 минут.');
+assert.deepEqual(frames,[['Буду через 15 минут.',true]]);
+ctx.S.clean=false;
+ctx.panelOpen=false;
+await ctx.polishAndGo(1,true,1,true,'off','Ну буду через 15 минут.');
+assert.equal(ctx.output,'Ну буду через 15 минут.');
+assert.equal(frames.length,1);
+ctx.panelOpen=true;
+ctx.tinyText=async()=>{ctx.flow++};
+await ctx.polishAndGo(1,true,1,true,'off','Отменённая диктовка.');
+assert.equal(ctx.output,'Ну буду через 15 минут.');
+console.log('OK: TinyASR insert uses the final answer, respects visibility, cleanup and cancellation');

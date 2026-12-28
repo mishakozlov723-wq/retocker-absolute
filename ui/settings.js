@@ -378,6 +378,7 @@ function buildFixc() {
   r.append(top, g); P.append(r);
   UI.push(() => {
     const S = S_(), L = capLight(), c = RA.FIXC.find(x => x[0] === S.fixc) || RA.FIXC[0];
+    r.hidden = !!S.tiny;
     [...g.children].forEach(b => { const x = RA.FIXC.find(y => y[0] === b._v); b.classList.toggle('on', b._v === c[0]); if (x[0] === 'acc') b.style.background = S.acc; else if (x[1]) b.style.background = L ? x[2] : x[1]; });
     nm.textContent = c[3]; r.classList.toggle('dis', S.live === 'off');
   });
@@ -431,7 +432,7 @@ function buildTiny() {
   language.append(lang.el); P.append(language);
   UI.push(() => lang.set(S_().tinyLang));
   sw('tinyFast', 'Снизить нагрузку', 'Ускоряет обработку пауз и концов фраз. Точность может снизиться.');
-  seg('live', 'Живой текст', [['off', 'Нет'], ['tap', 'По клику'], ['always', 'Всегда']], 'Нажми на точку в капсуле, чтобы открыть текст.');
+  seg('live', 'Живой текст', [['off', 'Нет'], ['tap', 'По клику'], ['always', 'Всегда']], 'В «Потоке» слова появляются целиком. Нажми на точку в капсуле, чтобы открыть текст.', { pv: 'live' });
   sw('review', 'Проверить перед вставкой', 'Можно поправить текст перед отправкой в программу.');
   sec('Перевод');
   sw('tinyTranslate', 'Переводить текст', 'Groq получит только готовый текст. Звук остаётся на компьютере.');
@@ -469,12 +470,13 @@ function buildText() {
   SHOW.text = asrStatus;
   sec('Живой текст');
   buildFast();
-  const tiny = h('div', 'note', '<div><b>TinyASR</b> распознаёт речь и уточняет текст после пауз.</div><button class="btn">Настроить</button>');
+  const tiny = h('div', 'note', '<div><b>TinyASR · Поток</b> показывает слова целиком и плавно уточняет фразу по ходу речи.</div><button class="btn">Настроить</button>');
   tiny.lastChild.onclick = () => go('tiny'); P.append(tiny);
   UI.push(() => { tiny.hidden = !S_().tiny; });
   seg('live', 'Показывать текст во время речи', [['off', 'Нет'], ['tap', 'По клику'], ['always', 'Всегда']], 'По клику — нажми на точку в капсуле', { pv: 'live', tip: 'live' });
   sw('pdot', 'Точка растёт', 'Пока текст открыт, точка становится больше — вместо колечка', { pv: 'dot', tip: 'pdot', dis: () => S_().live === 'off' });
-  seg('reveal', 'Как появляются слова', [['letters', 'Буквы'], ['words', 'Слова'], ['fade', 'Плавно']], '', { pv: 'live', dis: () => S_().live === 'off' });
+  const reveal = seg('reveal', 'Как появляются слова', [['letters', 'Буквы'], ['words', 'Слова'], ['fade', 'Плавно']], '', { pv: 'live', dis: () => S_().live === 'off' });
+  UI.push(() => { reveal.hidden = !!S_().tiny; });
   buildFixc();
   rng('fs', 'Размер текста', 12, 18, 1, v => v + ' px', { pv: 'live', dis: () => S_().live === 'off' && !S_().review });
   rng('pw', 'Ширина панели', 300, 560, 10, v => v + ' px', { pv: 'live', dis: () => S_().live === 'off' && !S_().review });

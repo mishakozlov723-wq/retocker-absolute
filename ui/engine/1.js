@@ -140,6 +140,7 @@ function apply(o = {}) {
   const bgHex = S.bg === 'custom' ? S.bgc : (BGS.find(b => b[0] === S.bg) || BGS[0])[1] || '#1e1e1e';
   const light = !glass && lum(bgHex) > .4;
   LIGHT = light;
+  lText.style.setProperty('--flow-caret', light ? '#14715a' : '#a8e8d2');
   const T = light ? '0,0,0' : '255,255,255';
   V('--c-bg', glass ? '#2c2c2e' : bgHex); V('--c-bgs', glass ? '#1e1e1e' : bgHex);
   V('--c-tx', `rgba(${T},${light ? .86 : .93})`); V('--c-tx2', `rgba(${T},.52)`);
@@ -532,7 +533,8 @@ function toPanel(t, mode) {
   pT = t;
   if (mode === 'jump') { P.x.jump(t.x); P.y.jump(t.y); P.w.jump(t.w); P.h.jump(t.h); P.r.jump(t.r); return; }
   const opening = performance.now() < pOpenT;
-  const sp = opening || mode === 'open' ? SPR(st.pvd, st.pb) : SPR(.3, .06);
+  const sp = opening || mode === 'open' ? SPR(st.pvd, st.pb) :
+    lText.classList.contains('tiny-flow') ? TW(.25, 0, [.23, .6, .28, 1]) : SPR(.3, .06);
   if (mode === 'open' && S.anim === 'drop') {
     animate(P.y, t.y, SPR(.34, .24)); animate(P.h, t.h, SPR(.34, .24));
     animate(P.x, t.x, SPR(.5, .18, .05)); animate(P.w, t.w, SPR(.5, .18, .05));
@@ -542,6 +544,9 @@ function toPanel(t, mode) {
 function openPanel() {
   if (panelOpen) return;
   panelOpen = true; cc.dataset.open = 1; pTok++;
+  if (lText.classList.contains('tiny-flow')) frame.read(() => {
+    if (panelOpen && state === 'rec') lBody.scrollTop = lBody.scrollHeight;
+  });
   if (pVis && iOn !== !!S.inl) hidePanel(); // still closing the other way
   if (S.inl) { openInl(); return; }
   setMode(); showPanel();

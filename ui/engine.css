@@ -126,6 +126,16 @@
 .lt{--c-fix:#9cc3ff}
 .lt .w .c{display:inline-block;white-space:pre}
 .lt .w.tent{opacity:.6}
+/* TinyASR · Поток. Only the inner word moves, so line breaks and hit areas stay put. */
+.lt.tiny-flow{padding-right:3px;font-weight:550;--flow-caret:#a8e8d2}
+.lt.tiny-flow:empty::before{content:'Слушаю…'}
+.lt.tiny-flow .w{max-width:calc(100% - var(--sp,.26em));white-space:normal;overflow-wrap:anywhere;transition:opacity calc(.175s / var(--k)) ease-in-out}
+.lt.tiny-flow .tiny-pending{opacity:.84}
+.lt.tiny-flow .tiny-ink{display:block}
+.pc[data-mode=rec]:not([aria-hidden=true]) .tiny-flow .w:last-child::before{content:'';position:absolute;left:calc(100% + 3px);bottom:.255em;width:2px;height:1.09em;border-radius:2px;background:var(--flow-caret);pointer-events:none;animation:tinyCaret calc(.16s / var(--k)) calc(.08s / var(--k)) ease-out backwards,tinyPulse 1.57s calc(.24s / var(--k)) ease-in-out infinite alternate}
+@keyframes tinyCaret{from{opacity:0;transform:translateY(2px)}to{opacity:.95;transform:none}}
+@keyframes tinyPulse{from{opacity:.95}to{opacity:.74}}
+@media(prefers-reduced-motion:reduce){.pc[data-mode=rec]:not([aria-hidden=true]) .tiny-flow .w:last-child::before{animation:none}.lt.tiny-flow .w{transition:none}}
 .lt .fixsweep{position:absolute;top:-4px;bottom:-4px;left:0;width:45%;pointer-events:none;background:linear-gradient(100deg,transparent,rgba(255,255,255,.055) 45%,rgba(255,255,255,.08) 50%,rgba(255,255,255,.055) 55%,transparent);border-radius:8px}
 .lt .fixsweep.on-light{background:linear-gradient(100deg,transparent,rgba(0,0,0,.035) 45%,rgba(0,0,0,.05) 50%,rgba(0,0,0,.035) 55%,transparent)}
 

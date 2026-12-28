@@ -144,8 +144,7 @@ const ENDP = /[.!?…]["»)]*$/;
 const cap1 = t => t.replace(/^([(«"„]*)(\p{Ll})/u, (m, a, b) => a + b.toUpperCase());
 const normW = t => String(t || '').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, '');
 // local cleaning (no internet needed): fillers out, capitals at sentence starts, punctuation carried over
-function planLocal() {
-  const ws = words.filter(w => !w.dead);
+function planLocal(ws = words.filter(w => !w.dead)) {
   let start = true, keep = null;
   ws.forEach((w, i) => {
     w.c = undefined; w.fill = false;
@@ -323,6 +322,115 @@ function voskText(txt, last) {
   al.forEach((w, i) => w.el.classList.toggle('tent', !last && i >= al.length - 2));
 }
 
+/* TinyASR supplies whole, revisable hypotheses. Keep the stable DOM intact, including
+   the stem when only punctuation changes. Never use these display tokens for paste. */
+const tinyStem = t => t.replace(/[.,!?…]+$/, '') || t;
+function tinyDiff(old, next, final) {
+  const same = (i, j) => old[i].t === next[j] || tinyStem(old[i].t).toLowerCase() === tinyStem(next[j]).toLowerCase();
+  const n = Math.min(old.length, next.length);
+  let head = 0, tail = 0;
+  while (head < n && same(head, head)) head++;
+  while (head + tail < n && same(old.length - 1 - tail, next.length - 1 - tail)) tail++;
+  const last = next.at(-1) || '';
+  // Hold a tentative sentence ending until it repeats or more speech arrives.
+  const end = !final && old.at(-1)?.t !== last ? last.replace(/[.!?…]+$/, '') || last : last;
+  return { head, tail, end };
+}
+let tinyRevision = 0, tinyExit = [];
+function stopTinyChange() {
+  tinyRevision++;
+  for (const a of tinyExit) a.cancel();
+  tinyExit = [];
+}
+function resetTinyText() {
+  stopTinyChange();
+  lText.classList.remove('tiny-flow');
+  lText.style.minHeight = '';
+}
+function tinyWord() {
+  const el = document.createElement('span'), ink = document.createElement('span');
+  const stem = document.createTextNode(''), mark = document.createElement('span');
+  el.className = 'w'; ink.className = 'tiny-ink';
+  ink.append(stem, mark); el.append(ink);
+  return { el, ink, stem, mark };
+}
+async function tinyText(txt, final = false) {
+  const next = txt.trim().split(/\s+/).filter(Boolean);
+  if (!next.length) return;
+  stopTinyChange();
+  const rev = tinyRevision, old = words, k = K();
+  const { head, tail, end } = tinyDiff(old, next, final);
+  const cut = old.length - tail, add = next.length - tail;
+  const motion = panelOpen && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const changed = cut > head;
+  const timed = ms => ms / k;
+  const easing = 'cubic-bezier(.2,.7,.2,1)';
+  // Finish the exit before inserting the replacement. A newer partial, cancellation
+  // or final answer invalidates this wait, including across rapid recordings.
+  if (motion && changed) {
+    // A long translation may replace hundreds of words at once. Fade the block once.
+    const targets = cut - head > 64 && !head && !tail ? [lText] : old.slice(head, cut).map(w => w.ink);
+    for (const target of targets) {
+      tinyExit.push(target.animate({ opacity: .24, transform: 'translateY(-1.7px)' },
+        { duration: timed(54), easing: 'ease-in-out', fill: 'forwards' }));
+    }
+    await sleep(timed(54));
+    if (rev !== tinyRevision) return;
+    for (const a of tinyExit) a.cancel();
+    tinyExit = [];
+  }
+  const before = motion ? lText.offsetHeight : 0;
+  lText.classList.add('tiny-flow');
+  const born = document.createDocumentFragment(), current = [];
+  for (let i = head; i < cut; i++) old[i].el.remove();
+  for (let i = 0; i < next.length; i++) {
+    const fresh = i >= head && i < add;
+    const w = fresh ? tinyWord() : old[i < head ? i : i + old.length - next.length];
+    const display = i === next.length - 1 ? end : next[i];
+    if (w.display !== display) {
+      const stem = tinyStem(display), mark = display.slice(stem.length);
+      if (w.stem.data !== stem) w.stem.data = stem;
+      if (w.mark.textContent !== mark) {
+        w.mark.textContent = mark;
+        if (!fresh && mark && motion) w.mark.animate({ opacity: [0, 1] }, { duration: timed(125), easing: 'ease-in-out' });
+      }
+      w.display = display;
+    }
+    w.t = next[i];
+    const pending = !final && fresh;
+    if (w.pending !== pending) w.el.classList.toggle('tiny-pending', pending);
+    w.pending = pending;
+    if (fresh) born.append(w.el);
+    current.push(w);
+  }
+  lText.insertBefore(born, old[cut]?.el || null);
+  words = current;
+  updCount();
+  if (!panelOpen) return;
+  // Batch all layout reads after inserting the entire group. The panel grows once.
+  const height = lText.offsetHeight, lastTop = current.at(-1).el.offsetTop;
+  const opened = height > before + 1;
+  if (!final && opened && height <= lBody.clientHeight) lText.style.minHeight = height + 'px';
+  if (motion) {
+    // Only the tail can be visible on a large update.
+    for (let i = Math.max(head, add - 64); i < add; i++) {
+      const w = current[i], correction = i < cut;
+      const rowDelay = opened && w.el.offsetTop >= before - 1 && lastTop > 0 ? 65 : 0;
+      const stagger = Math.min((i - head) * 31, 75);
+      const delay = Math.max(0, rowDelay - (changed ? 54 : 0)) + stagger;
+      w.ink.animate([
+        { opacity: correction ? .24 : 0, transform: correction ? 'translateY(3px)' : 'translateY(5px)' },
+        { opacity: 1, transform: 'translateY(0)' }
+      ], { duration: timed(correction ? 172 : 220), delay: timed(delay), easing, fill: 'backwards' });
+    }
+  }
+  updatePanel();
+  if (lBody.scrollHeight > lBody.clientHeight) {
+    autoScroll = performance.now() + 700;
+    lBody.scrollTo({ top: lBody.scrollHeight, behavior: motion ? 'smooth' : 'instant' });
+  }
+}
+
 /* ---------------- recording */
 const MIME = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
 const MAXREC = 10 * 60 * 1000;
@@ -410,7 +518,7 @@ function endRec() {
   if (r.w) micClose(r.w);
   phDrop(Infinity, true);
 }
-function clearText() { lText.getAnimations({ subtree: true }).forEach(a => a.cancel()); lText.contentEditable = 'false'; lText.textContent = ''; words = []; phs = []; updCount(); lBody.scrollTop = 0; }
+function clearText() { resetTinyText(); lText.getAnimations({ subtree: true }).forEach(a => a.cancel()); lText.contentEditable = 'false'; lText.textContent = ''; words = []; phs = []; updCount(); lBody.scrollTop = 0; }
 function startRec(o = {}) {
   // nothing to recognise with (no Groq key yet): say so at once instead of after the speech
   const why = OVERLAY && !o.preview && ENV.check ? ENV.check() : '';
@@ -419,7 +527,7 @@ function startRec(o = {}) {
   closePanel(true);
   clearText(); setEditing(false); rev1 = false;
   const real = OVERLAY && !o.preview;
-  const r = { t0: performance.now(), sim: buildSim(), next: 0, preview: !!o.preview, words: o.words !== false && !real, loop: !!o.loop, real };
+  const r = { t0: performance.now(), sim: buildSim(), next: 0, preview: !!o.preview, words: o.words !== false && !real, loop: !!o.loop, real, tinyDemo: !real && S.tiny };
   rec = r; hover = false; timeEl.textContent = '0:00';
   setState('rec');
   if (!r.preview) sound('start');
@@ -430,8 +538,9 @@ function startRec(o = {}) {
     // the local model (when downloaded and on): words at once from the raw sound, no requests to Groq meanwhile
     if (r.w.tiny) {
       lastAudio = null;
+      if (S.live !== 'off') lText.classList.add('tiny-flow');
       const session = r.w.session = ENV.tinyStart(t => {
-        if (rec === r && state === 'rec' && S.live !== 'off' && t) voskText(t);
+        if (rec === r && state === 'rec' && S.live !== 'off' && t) tinyText(t);
       });
       r.w.onpcm = session.feed;
       r.w.pending.splice(0).forEach(session.feed);
@@ -442,6 +551,7 @@ function startRec(o = {}) {
     partialLoop(r);
     r.mx = setTimeout(() => { if (rec === r && state === 'rec') finish(); }, MAXREC);
   }
+  if (r.tinyDemo) lText.classList.add('tiny-flow');
   if (S.live === 'always' || o.panel) setTimeout(() => { if (rec === r && state === 'rec') openPanel(); }, 170 / K());
   return r;
 }
@@ -524,6 +634,7 @@ async function recognize(f, blob, dur) {
 async function showResult(f, txt, dur, offline, target) {
   if (!txt) { fail('Ничего не услышал'); return; }
   finalF = f;
+  if (offline) return polishAndGo(f, true, dur, true, target, txt);
   const live = panelOpen && words.some(w => !w.dead);
   if (live) { fixText(txt); await sleep(FIXHOLD / K()); }
   else { setLiveText(txt); await sleep(panelOpen ? 260 : 0); }
@@ -533,23 +644,31 @@ async function showResult(f, txt, dur, offline, target) {
 // how long the correction is shown before the text goes in (the letters are settled by then)
 const FIXHOLD = 680;
 let finalF = 0;
-async function polishAndGo(f, real, dur = 0, offline = false, target = 'off') {
+async function polishAndGo(f, real, dur = 0, offline = false, target = 'off', transcript = '') {
   const k = K();
+  // Tiny's final result is authoritative even when live text was hidden or mid-transition.
+  const local = offline && transcript ? transcript.split(/\s+/).map(t => ({ t })) : null;
   if (S.clean) {
     if (real) {
       // Start with exactly the same basic cleanup as when smart cleanup is off.
-      planLocal();
+      planLocal(local || undefined);
       if (!offline && S.smart && ENV.polish) {
         const base = cleanOf(words.filter(w => !w.dead));
         try { const c = await ENV.polish(base); if (f !== flow) return; if (c && c !== base) planTo(c); } catch (e) { RA.log('polish: ' + e.message); }
       }
     }
-    if (panelOpen) { await cleanAnim(f); if (f !== flow) return; if (!(S.review || rev1)) await sleep(real ? 380 : 650 / k); }
+    if (panelOpen && !offline) { await cleanAnim(f); if (f !== flow) return; if (!(S.review || rev1)) await sleep(real ? 380 : 650 / k); }
     else if (!real) await sleep(600 / k);
-  } else if (panelOpen && !(S.review || rev1)) await sleep(real ? 300 : 500 / k);
+  } else if (panelOpen && !offline && !(S.review || rev1)) await sleep(real ? 300 : 500 / k);
   if (f !== flow) return;
-  const list = words.filter(w => !w.dead);
+  const list = local || words.filter(w => !w.dead);
   let text = S.clean ? cleanOf(list) : list.map(w => w.t).join(' ');
+  if (offline && panelOpen && text) {
+    await tinyText(text, true);
+    if (f !== flow) return;
+    await sleep(300 / k);
+    if (f !== flow) return;
+  }
   // «Мгновенный перевод»: the finished text goes in already translated (and is shown that way first, if the text is open)
   noTr = false;
   // A local recording needs explicit consent both at start and when sending.
@@ -559,7 +678,14 @@ async function polishAndGo(f, real, dur = 0, offline = false, target = 'off') {
     let t = null;
     try { t = await ENV.translate(text, to, offline); } catch (e) { RA.log('translate: ' + e.message); }
     if (f !== flow) return;
-    if (t) { text = t; if (panelOpen) { setLiveText(t); await sleep(520 / k); if (f !== flow) return; } }
+    if (t) {
+      text = t;
+      if (panelOpen) {
+        if (offline) await tinyText(t, true); else setLiveText(t);
+        await sleep(520 / k);
+        if (f !== flow) return;
+      }
+    }
     else noTr = true; // no answer: the text goes in as it was spoken, and the capsule says so
   }
   if (S.review || rev1) toReview(text); else insert(text, dur);
@@ -584,6 +710,7 @@ function toReview(text) {
   // «Текст внутри капсулы», the text is already open: the title comes in above it, the text itself must not jump
   const textY = () => lText.offsetTop + (parseFloat(getComputedStyle(lText).paddingTop) || 0), y0 = iOn && panelOpen ? textY() : null;
   setState('review');
+  resetTinyText();
   lText.getAnimations({ subtree: true }).forEach(a => a.finish());
   lText.querySelectorAll('.ghost').forEach(g => g.remove());
   lText.textContent = text; words = text.split(/\s+/).filter(Boolean).map(t => ({ t })); updCount();
@@ -633,6 +760,7 @@ function arm() {
   ENV.arm(e, n);
 }
 function setState(s, o = {}) {
+  if (s !== 'rec') stopTinyChange();
   state = s;
   procTxt.textContent = S.clean ? 'Причёсываю…' : 'Распознаю…';
   if (s !== 'idle') hover = false;
@@ -708,7 +836,7 @@ function lvTick(fd) {
     if (r.real) {
       const raw = micLevel(r.w); tg = raw;
       if (r.w) { if (raw > r.w.peak) r.w.peak = raw; if (raw > .3) r.w.vox += dt; }
-      if (panelOpen && ENV.recognize && !r.loc && Math.min(1, raw * S.sens / 100) > .3) { r.phv = (r.phv || 0) + dt; if (r.phv >= .35) { r.phv -= .35; phAdd(); } }
+      if (panelOpen && ENV.recognize && !r.loc && !r.w?.tiny && Math.min(1, raw * S.sens / 100) > .3) { r.phv = (r.phv || 0) + dt; if (r.phv >= .35) { r.phv -= .35; phAdd(); } }
     }
     else tg = simLevel(r.loop ? ms % (r.sim.end + 600) : ms, r.sim);
     if (r.loop && ms % (r.sim.end + 600) < 30) r.sim.i = 0;
@@ -716,7 +844,11 @@ function lvTick(fd) {
     lv += (tg - lv) * ease(tg > lv ? 40 : 9, dt);
     if (!r.real && r.words) {
       const sc = r.sim.sch;
-      while (r.next < sc.length && ms > sc[r.next].t1 + 260) { const w = sc[r.next++]; addWord(w.w, { c: w.c, fill: w.fill }); }
+      while (r.next < sc.length && ms > sc[r.next].t1 + 260) {
+        const w = sc[r.next++];
+        if (r.tinyDemo) tinyText(sc.slice(0, r.next).map(part => part.w).join(' '));
+        else addWord(w.w, { c: w.c, fill: w.fill });
+      }
       if (r.next >= sc.length && ms > r.sim.end + 300) r.done = true;
     }
     const sec = Math.floor(ms / 1000), tt = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
